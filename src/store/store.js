@@ -1,0 +1,35 @@
+// import { configureStore } from "@reduxjs/toolkit";
+// import gameReducer from "./gameSlice";
+
+// export const store = configureStore({
+//   reducer: {
+//     game: gameReducer,
+//   },
+//   middleware: (getDefaultMiddleware) =>
+//     getDefaultMiddleware({
+//       serializableCheck: {
+//         ignoredActions: ["persist/PERSIST"],
+//       },
+//     }),
+// });
+
+// export type RootState = ReturnType<typeof store.getState>;
+// export type AppDispatch = typeof store.dispatch;
+
+// store.js
+import { configureStore } from "@reduxjs/toolkit";
+import gameReducer from "./gameSlice";
+
+const store = configureStore({
+  reducer: {
+    game: gameReducer,
+  },
+  middleware: (getDefaultMiddleware) =>
+    getDefaultMiddleware({
+      serializableCheck: {
+        ignoredActions: ["persist/PERSIST"],
+      },
+    }),
+});
+
+export default store;

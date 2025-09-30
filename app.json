@@ -1,29 +1,110 @@
+// {
+//   "expo": {
+//     "name": "CubeCraze",
+//     "slug": "CubeCraze",
+//     "version": "1.0.0",
+//     "orientation": "portrait",
+//     "icon": "./assets/icon.png",
+//     "userInterfaceStyle": "light",
+//     "newArchEnabled": true,
+//     "splash": {
+//       "image": "./assets/splash-icon.png",
+//       "resizeMode": "contain",
+//       "backgroundColor": "#ffffff"
+//     },
+//     "ios": {
+//       "supportsTablet": true
+//     },
+//     "android": {
+//       "adaptiveIcon": {
+//         "foregroundImage": "./assets/adaptive-icon.png",
+//         "backgroundColor": "#ffffff"
+//       },
+//       "edgeToEdgeEnabled": true
+//     },
+//     "web": {
+//       "favicon": "./assets/favicon.png"
+//     }
+//   }
+// }
+
+// {
+//   "expo": {
+//     "name": "Cube Craze",
+//     "slug": "cube-craze",
+//     "version": "1.0.0",
+//     "orientation": "portrait",
+//     "icon": "./assets/icon.png",
+//     "userInterfaceStyle": "dark",
+//     "splash": {
+//       "image": "./assets/splash-icon.png",
+//       "resizeMode": "contain",
+//       "backgroundColor": "#1A1A2E"
+//     },
+//     "assetBundlePatterns": ["**/*"],
+//     "ios": {
+//       "supportsTablet": false,
+//       "bundleIdentifier": "com.cubecraze.mobile"
+//     },
+//     "android": {
+//       "adaptiveIcon": {
+//         "foregroundImage": "./assets/adaptive-icon.png",
+//         "backgroundColor": "#1A1A2E"
+//       },
+//       "package": "com.cubecraze.mobile"
+//     },
+//     "web": {
+//       "favicon": "./assets/favicon.png"
+//     },
+//     "plugins": [
+//       [
+//         "expo-build-properties",
+//         {
+//           "ios": {
+//             "newArchEnabled": false
+//           },
+//           "android": {
+//             "newArchEnabled": false
+//           }
+//         }
+//       ]
+//     ]
+//   }
+// }
+
 {
   "expo": {
-    "name": "CubeCraze",
-    "slug": "CubeCraze",
+    "name": "Cube Craze",
+    "slug": "cube-craze",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
-    "newArchEnabled": true,
+    "userInterfaceStyle": "dark",
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
+      "backgroundColor": "#1A1A2E"
     },
+    "assetBundlePatterns": ["**/*"],
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": false,
+      "bundleIdentifier": "com.cubecraze.mobile"
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#ffffff"
+        "backgroundColor": "#1A1A2E"
       },
-      "edgeToEdgeEnabled": true
+      "package": "com.cubecraze.mobile"
     },
     "web": {
       "favicon": "./assets/favicon.png"
+    },
+    "plugins": ["expo-build-properties"],
+    "extra": {
+      "eas": {
+        "projectId": "your-project-id-here"
+      }
     }
   }
 }
