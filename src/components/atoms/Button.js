@@ -26,7 +26,8 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: "#FFFFFF",
     textAlign: "center",
-    margin: "auto",
+    alignItems: "center",
+    display: "flex",
   },
 });
 

@@ -116,14 +116,14 @@ const styles = StyleSheet.create({
   },
   buttonContainer: {
     width: "100%",
+    gap: 15,
   },
   button: {
     width: "100%",
-    height: 50,
-    borderRadius: 25,
+    borderRadius: 15,
     justifyContent: "center",
     alignItems: "center",
-    marginBottom: 15,
+    padding: 5,
   },
   buttonText: {
     fontSize: 18,

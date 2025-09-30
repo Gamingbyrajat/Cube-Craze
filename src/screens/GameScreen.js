@@ -61,7 +61,7 @@ const GameScreen = () => {
 
       {/* Bottom Section - Block Selector */}
       <View style={styles.bottomSection}>
-        <BlockSelector blocks={currentBlocks} />
+        <BlockSelector blocks={currentBlocks} grid={grid} />
       </View>
     </SafeAreaView>
   );
@@ -75,16 +75,12 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: 20,
-    paddingVertical: 15,
-    height: 80,
+    height: 60,
+    paddingHorizontal: 10,
   },
   pauseButton: {
-    width: 50,
-    height: 50,
+    padding: 10,
     borderRadius: 25,
-    justifyContent: "center",
-    alignItems: "center",
   },
   centerSection: {
     flex: 1,

@@ -256,7 +256,7 @@ const styles = StyleSheet.create({
   },
   resetButton: {
     width: "100%",
-    height: 50,
+    padding: 10,
     borderRadius: 25,
     justifyContent: "center",
     alignItems: "center",

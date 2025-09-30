@@ -29,7 +29,7 @@ const ScoreDisplay = ({ score }) => {
   return (
     <View style={styles.container}>
       <CustomText style={[styles.label, { color: theme.textSecondary }]}>
-        SCORE
+        SCORE:
       </CustomText>
       <Animated.View style={animatedStyle}>
         <CustomText style={[styles.score, { color: theme.textPrimary }]}>
@@ -42,18 +42,19 @@ const ScoreDisplay = ({ score }) => {
 
 const styles = StyleSheet.create({
   container: {
-    alignItems: "flex-start",
+    display: "flex",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
   },
   label: {
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: "600",
     letterSpacing: 1,
-    marginBottom: 4,
   },
   score: {
-    fontSize: 28,
+    fontSize: 20,
     fontWeight: "bold",
-    letterSpacing: 1,
   },
 });
 
