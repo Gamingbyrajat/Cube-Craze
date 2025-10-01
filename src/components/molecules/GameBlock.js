@@ -155,8 +155,7 @@
 // });
 
 // export default GameBlock;
-
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useCallback } from "react";
 import { View, StyleSheet } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
@@ -177,79 +176,74 @@ const GameBlock = ({ block, onDrag, onDrop, onPreview, style, blockIndex }) => {
   const startPosition = useSharedValue({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
 
-  // Ref to store the component's layout for coordinate calculations
   const blockRef = useRef(null);
   const [blockLayout, setBlockLayout] = useState(null);
 
-  // Handle preview updates during drag
-  const updatePreview = (event) => {
-    if (onPreview && blockLayout) {
-      // Calculate the block's position relative to the game board
-      const dropData = {
-        x: event.absoluteX,
-        y: event.absoluteY,
-        translationX: event.translationX,
-        translationY: event.translationY,
-        blockIndex,
-        block,
-        blockLayout,
-      };
+  // Throttle preview updates to improve performance
+  const lastPreviewUpdate = useRef(0);
+  const PREVIEW_THROTTLE = 50; // ms
 
-      onPreview(dropData, isDragging);
-    }
-  };
+  // Optimized preview update with throttling
+  const updatePreview = useCallback(
+    (event) => {
+      const now = Date.now();
+      if (now - lastPreviewUpdate.current < PREVIEW_THROTTLE) {
+        return; // Skip update if too soon
+      }
+      lastPreviewUpdate.current = now;
 
-  // Create the pan gesture using the modern Gesture API
+      if (onPreview && blockLayout && isDragging) {
+        const dropData = {
+          x: event.absoluteX,
+          y: event.absoluteY,
+          blockIndex,
+          block,
+        };
+
+        onPreview(dropData, true);
+      }
+    },
+    [onPreview, blockLayout, isDragging, blockIndex, block]
+  );
+
   const panGesture = Gesture.Pan()
     .onBegin(() => {
-      // Store the starting position
       startPosition.value = {
         x: translateX.value,
         y: translateY.value,
       };
       scale.value = withSpring(1.1);
 
-      // Update dragging state
       runOnJS(setIsDragging)(true);
 
-      // Notify parent component about drag start
       if (onDrag) {
         runOnJS(onDrag)(true, blockIndex);
       }
     })
     .onUpdate((event) => {
-      // Update position based on gesture
       translateX.value = startPosition.value.x + event.translationX;
       translateY.value = startPosition.value.y + event.translationY;
 
-      // Update preview position during drag
+      // Throttled preview update
       runOnJS(updatePreview)(event);
     })
     .onEnd((event) => {
-      // Reset scale
       scale.value = withSpring(1);
-
-      // Update dragging state
       runOnJS(setIsDragging)(false);
 
-      // Clear preview
+      // Clear preview immediately
       if (onPreview) {
         runOnJS(onPreview)(null, false);
       }
 
-      // Handle drop
       let dropSuccessful = false;
 
       if (onDrop) {
-        // Call onDrop with comprehensive data
         const dropData = {
           x: event.absoluteX,
           y: event.absoluteY,
-          translationX: event.translationX,
-          translationY: event.translationY,
           blockIndex,
           block,
-          blockLayout,
         };
 
         try {
@@ -260,7 +254,6 @@ const GameBlock = ({ block, onDrag, onDrop, onPreview, style, blockIndex }) => {
         }
       }
 
-      // Return to original position if drop failed
       if (!dropSuccessful) {
         translateX.value = withSpring(0, {
           damping: 15,
@@ -272,17 +265,14 @@ const GameBlock = ({ block, onDrag, onDrop, onPreview, style, blockIndex }) => {
         });
       }
 
-      // Notify parent component about drag end
       if (onDrag) {
         runOnJS(onDrag)(false, blockIndex);
       }
     })
     .onFinalize(() => {
-      // Ensure scale is reset and dragging state is cleared
       scale.value = withSpring(1);
       runOnJS(setIsDragging)(false);
 
-      // Clear preview
       if (onPreview) {
         runOnJS(onPreview)(null, false);
       }
@@ -303,10 +293,10 @@ const GameBlock = ({ block, onDrag, onDrop, onPreview, style, blockIndex }) => {
     };
   }, []);
 
-  const handleLayout = (event) => {
+  const handleLayout = useCallback((event) => {
     const { x, y, width, height } = event.nativeEvent.layout;
     setBlockLayout({ x, y, width, height });
-  };
+  }, []);
 
   const renderBlockShape = () => {
     if (!block || !block.shape) return null;
@@ -332,7 +322,6 @@ const GameBlock = ({ block, onDrag, onDrop, onPreview, style, blockIndex }) => {
     ));
   };
 
-  // Don't render if block is invalid
   if (!block || !block.shape) {
     return null;
   }

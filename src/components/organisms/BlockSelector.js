@@ -224,8 +224,7 @@
 // });
 
 // export default BlockSelector;
-
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { View, StyleSheet, Dimensions } from "react-native";
 import { useDispatch, useSelector } from "react-redux";
 
@@ -251,135 +250,52 @@ const BlockSelector = ({
   const dispatch = useDispatch();
   const { currentBlocks } = useSelector((state) => state.game);
 
+  // Cache for performance optimization
+  const [lastPreviewPosition, setLastPreviewPosition] = useState(null);
+  const [isPreviewValid, setIsPreviewValid] = useState(false);
+
   // Generate new blocks when all current blocks are used
   useEffect(() => {
-    console.log("BlockSelector - Current blocks count:", currentBlocks.length);
-
     if (currentBlocks.length === 0) {
       console.log("Generating new blocks...");
       const newBlocks = generateBlocks();
-      console.log("Generated blocks:", newBlocks);
       dispatch(setCurrentBlocks(newBlocks));
     }
   }, [currentBlocks.length, dispatch]);
 
-  const handleBlockPreview = (dropData, isDragging) => {
-    if (!isDragging || !dropData || !boardLayout) {
-      // Clear preview when not dragging
-      if (onPreviewUpdate) {
-        onPreviewUpdate([]);
-      }
-      return;
-    }
-
-    const previewPosition = convertScreenToGrid(dropData, boardLayout);
-
-    if (
-      previewPosition &&
-      isValidPlacement(dropData.block, previewPosition, grid)
-    ) {
-      // Calculate preview cells
-      const previewCells = getBlockPreviewCells(
-        dropData.block,
-        previewPosition
-      );
-      if (onPreviewUpdate) {
-        onPreviewUpdate(previewCells);
-      }
-    } else {
-      // Clear preview for invalid positions
-      if (onPreviewUpdate) {
-        onPreviewUpdate([]);
-      }
-    }
-  };
-
-  const handleBlockDrop = (dropData) => {
-    console.log("Block drop attempted:", dropData);
-
-    try {
-      if (!boardLayout) {
-        console.log("Board layout not available");
-        return false;
-      }
-
-      // Convert screen coordinates to grid position
-      const gridPosition = convertScreenToGrid(dropData, boardLayout);
-
-      if (
-        gridPosition &&
-        isValidPlacement(dropData.block, gridPosition, grid)
-      ) {
-        console.log("Valid placement at:", gridPosition);
-
-        // Place the block
-        dispatch(
-          placeBlock({
-            blockIndex: dropData.blockIndex,
-            position: gridPosition,
-          })
-        );
-
-        // Check for line clears after placement
-        const updatedGrid = placeBlockOnGrid(
-          grid,
-          dropData.block,
-          gridPosition
-        );
-        const linesToClear = checkForCompletedLines(updatedGrid);
-
-        if (linesToClear.length > 0) {
-          console.log("Lines to clear:", linesToClear);
-          dispatch(
-            clearLines({
-              rows: linesToClear
-                .filter((l) => l.type === "row")
-                .map((l) => l.index),
-              cols: linesToClear
-                .filter((l) => l.type === "col")
-                .map((l) => l.index),
-            })
-          );
-        }
-
-        // Notify parent component
-        if (onBlockPlaced) {
-          onBlockPlaced(dropData.blockIndex, gridPosition);
-        }
-
-        return true; // Successfully placed
-      } else {
-        console.log("Invalid placement");
-      }
-    } catch (error) {
-      console.error("Error in block drop:", error);
-    }
-
-    return false; // Invalid placement
-  };
-
-  const convertScreenToGrid = (dropData, boardLayout) => {
+  // Optimized coordinate conversion with proper offset calculation
+  const convertScreenToGrid = useCallback((dropData, boardLayout) => {
     if (!dropData || !boardLayout) return null;
 
-    // Calculate the drop position relative to the board
-    const relativeX = dropData.x - boardLayout.x;
-    const relativeY = dropData.y - boardLayout.y;
+    // Get the center of the dragged block for more accurate positioning
+    const blockCenterX = dropData.x;
+    const blockCenterY = dropData.y;
+
+    // Calculate position relative to the board's actual position
+    // Add proper offset for board padding and positioning
+    const boardPadding = 8; // Based on GameBoard padding
+    const actualBoardX = boardLayout.x + boardPadding;
+    const actualBoardY = boardLayout.y + boardPadding;
+
+    const lookUpOffset = 50;
+
+    const relativeX = blockCenterX - actualBoardX - lookUpOffset;
+    const relativeY = blockCenterY - actualBoardY - lookUpOffset;
 
     // Convert to grid coordinates
     const col = Math.floor(relativeX / boardLayout.cellSize);
     const row = Math.floor(relativeY / boardLayout.cellSize);
 
-    console.log("Screen to grid conversion:", {
-      screenX: dropData.x,
-      screenY: dropData.y,
-      boardX: boardLayout.x,
-      boardY: boardLayout.y,
-      relativeX,
-      relativeY,
-      cellSize: boardLayout.cellSize,
-      row,
-      col,
-    });
+    // Debug logging (remove in production)
+    if (__DEV__) {
+      console.log("Optimized coordinate conversion:", {
+        blockCenter: { x: blockCenterX, y: blockCenterY },
+        boardActual: { x: actualBoardX, y: actualBoardY },
+        relative: { x: relativeX, y: relativeY },
+        cellSize: boardLayout.cellSize,
+        gridPosition: { row, col },
+      });
+    }
 
     // Ensure coordinates are within bounds
     if (row >= 0 && row < 8 && col >= 0 && col < 8) {
@@ -387,14 +303,14 @@ const BlockSelector = ({
     }
 
     return null;
-  };
+  }, []);
 
-  const isValidPlacement = (block, position, currentGrid) => {
+  // Optimized validation with memoization
+  const isValidPlacement = useCallback((block, position, currentGrid) => {
     if (!block || !block.shape || !position || !currentGrid) return false;
 
     const { row: startRow, col: startCol } = position;
 
-    // Check if block fits within grid bounds and doesn't overlap existing blocks
     for (let row = 0; row < block.shape.length; row++) {
       for (let col = 0; col < block.shape[row].length; col++) {
         if (block.shape[row][col] === 1) {
@@ -415,9 +331,10 @@ const BlockSelector = ({
     }
 
     return true;
-  };
+  }, []);
 
-  const getBlockPreviewCells = (block, position) => {
+  // Optimized preview cells calculation
+  const getBlockPreviewCells = useCallback((block, position) => {
     const previewCells = [];
 
     if (!block || !block.shape || !position) return previewCells;
@@ -438,52 +355,190 @@ const BlockSelector = ({
     }
 
     return previewCells;
-  };
+  }, []);
 
-  const placeBlockOnGrid = (grid, block, position) => {
-    const newGrid = grid.map((row) => [...row]);
-    const { row: startRow, col: startCol } = position;
+  // Optimized preview handler with caching
+  const handleBlockPreview = useCallback(
+    (dropData, isDragging) => {
+      if (!isDragging || !dropData || !boardLayout) {
+        // Clear preview when not dragging
+        if (lastPreviewPosition !== null) {
+          setLastPreviewPosition(null);
+          setIsPreviewValid(false);
+          if (onPreviewUpdate) {
+            onPreviewUpdate([]);
+          }
+        }
+        return;
+      }
 
-    for (let row = 0; row < block.shape.length; row++) {
-      for (let col = 0; col < block.shape[row].length; col++) {
-        if (block.shape[row][col] === 1) {
-          const gridRow = startRow + row;
-          const gridCol = startCol + col;
-          newGrid[gridRow][gridCol] = block.color;
+      const previewPosition = convertScreenToGrid(dropData, boardLayout);
+
+      // Only update if position actually changed (performance optimization)
+      if (
+        previewPosition &&
+        (!lastPreviewPosition ||
+          lastPreviewPosition.row !== previewPosition.row ||
+          lastPreviewPosition.col !== previewPosition.col)
+      ) {
+        const isValid = isValidPlacement(dropData.block, previewPosition, grid);
+
+        setLastPreviewPosition(previewPosition);
+        setIsPreviewValid(isValid);
+
+        if (isValid) {
+          const previewCells = getBlockPreviewCells(
+            dropData.block,
+            previewPosition
+          );
+          if (onPreviewUpdate) {
+            onPreviewUpdate(previewCells);
+          }
+        } else {
+          if (onPreviewUpdate) {
+            onPreviewUpdate([]);
+          }
+        }
+      } else if (!previewPosition && lastPreviewPosition !== null) {
+        // Clear preview for invalid positions
+        setLastPreviewPosition(null);
+        setIsPreviewValid(false);
+        if (onPreviewUpdate) {
+          onPreviewUpdate([]);
         }
       }
-    }
+    },
+    [
+      convertScreenToGrid,
+      isValidPlacement,
+      getBlockPreviewCells,
+      boardLayout,
+      grid,
+      lastPreviewPosition,
+      onPreviewUpdate,
+    ]
+  );
 
-    return newGrid;
-  };
+  const handleBlockDrop = useCallback(
+    (dropData) => {
+      console.log("Block drop attempted:", dropData);
 
-  const checkForCompletedLines = (grid) => {
-    const completedLines = [];
+      try {
+        if (!boardLayout) {
+          console.log("Board layout not available");
+          return false;
+        }
 
-    // Check rows
-    for (let row = 0; row < 8; row++) {
-      if (grid[row].every((cell) => cell !== null)) {
-        completedLines.push({ type: "row", index: row });
+        const gridPosition = convertScreenToGrid(dropData, boardLayout);
+
+        if (
+          gridPosition &&
+          isValidPlacement(dropData.block, gridPosition, grid)
+        ) {
+          console.log("Valid placement at:", gridPosition);
+
+          dispatch(
+            placeBlock({
+              blockIndex: dropData.blockIndex,
+              position: gridPosition,
+            })
+          );
+
+          // Check for line clears
+          const updatedGrid = placeBlockOnGrid(
+            grid,
+            dropData.block,
+            gridPosition
+          );
+          const linesToClear = checkForCompletedLines(updatedGrid);
+
+          if (linesToClear.length > 0) {
+            console.log("Lines to clear:", linesToClear);
+            dispatch(
+              clearLines({
+                rows: linesToClear
+                  .filter((l) => l.type === "row")
+                  .map((l) => l.index),
+                cols: linesToClear
+                  .filter((l) => l.type === "col")
+                  .map((l) => l.index),
+              })
+            );
+          }
+
+          if (onBlockPlaced) {
+            onBlockPlaced(dropData.blockIndex, gridPosition);
+          }
+
+          return true;
+        } else {
+          console.log("Invalid placement");
+        }
+      } catch (error) {
+        console.error("Error in block drop:", error);
       }
-    }
 
-    // Check columns
-    for (let col = 0; col < 8; col++) {
-      if (grid.every((row) => row[col] !== null)) {
-        completedLines.push({ type: "col", index: col });
+      return false;
+    },
+    [
+      boardLayout,
+      convertScreenToGrid,
+      isValidPlacement,
+      grid,
+      dispatch,
+      onBlockPlaced,
+    ]
+  );
+
+  // Memoized helper functions
+  const placeBlockOnGrid = useMemo(
+    () => (grid, block, position) => {
+      const newGrid = grid.map((row) => [...row]);
+      const { row: startRow, col: startCol } = position;
+
+      for (let row = 0; row < block.shape.length; row++) {
+        for (let col = 0; col < block.shape[row].length; col++) {
+          if (block.shape[row][col] === 1) {
+            const gridRow = startRow + row;
+            const gridCol = startCol + col;
+            newGrid[gridRow][gridCol] = block.color;
+          }
+        }
       }
-    }
 
-    return completedLines;
-  };
+      return newGrid;
+    },
+    []
+  );
 
-  const renderBlocks = () => {
+  const checkForCompletedLines = useMemo(
+    () => (grid) => {
+      const completedLines = [];
+
+      // Check rows
+      for (let row = 0; row < 8; row++) {
+        if (grid[row].every((cell) => cell !== null)) {
+          completedLines.push({ type: "row", index: row });
+        }
+      }
+
+      // Check columns
+      for (let col = 0; col < 8; col++) {
+        if (grid.every((row) => row[col] !== null)) {
+          completedLines.push({ type: "col", index: col });
+        }
+      }
+
+      return completedLines;
+    },
+    []
+  );
+
+  // Memoized block rendering for better performance
+  const memoizedBlocks = useMemo(() => {
     if (!currentBlocks || currentBlocks.length === 0) {
-      console.log("No blocks to render");
       return null;
     }
-
-    console.log("Rendering blocks:", currentBlocks);
 
     return currentBlocks.map((block, index) => {
       if (!block) return null;
@@ -494,7 +549,9 @@ const BlockSelector = ({
             block={block}
             blockIndex={index}
             onDrag={(isDragging, blockIndex) => {
-              console.log(`Block ${blockIndex} dragging:`, isDragging);
+              if (__DEV__) {
+                console.log(`Block ${blockIndex} dragging:`, isDragging);
+              }
             }}
             onDrop={handleBlockDrop}
             onPreview={handleBlockPreview}
@@ -503,11 +560,11 @@ const BlockSelector = ({
         </View>
       );
     });
-  };
+  }, [currentBlocks, handleBlockDrop, handleBlockPreview, theme.surface]);
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <View style={styles.blocksRow}>{renderBlocks()}</View>
+      <View style={styles.blocksRow}>{memoizedBlocks}</View>
     </View>
   );
 };
@@ -546,4 +603,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default BlockSelector;
+export default React.memo(BlockSelector);

@@ -64,8 +64,7 @@
 // });
 
 // export default GameBoard;
-
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useCallback, memo } from "react";
 import { View, StyleSheet, Dimensions } from "react-native";
 
 import { useTheme } from "../../theme/ThemeContext";
@@ -74,96 +73,135 @@ import { GAME_CONFIG } from "../../game/constants/gameConfig";
 
 const { width } = Dimensions.get("window");
 
-const GameBoard = ({
-  grid,
-  highlightedCells = [],
-  previewCells = [],
-  onLayout,
-}) => {
-  const { theme } = useTheme();
-  const boardRef = useRef(null);
-  const [boardLayout, setBoardLayout] = useState(null);
+const GameBoard = memo(
+  ({ grid, highlightedCells = [], previewCells = [], onLayout }) => {
+    const { theme } = useTheme();
+    const boardRef = useRef(null);
+    const [boardLayout, setBoardLayout] = useState(null);
 
-  const cellSize = Math.floor((width - 60) / GAME_CONFIG.gridSize);
+    const cellSize = Math.floor((width - 60) / GAME_CONFIG.gridSize);
 
-  // Handle board layout measurement
-  const handleLayout = (event) => {
-    const { x, y, width, height } = event.nativeEvent.layout;
-    const layout = { x, y, width, height, cellSize };
-    setBoardLayout(layout);
+    // Optimized layout handler with proper measurements
+    const handleLayout = useCallback(
+      (event) => {
+        // Use measureInWindow for more accurate absolute positioning
+        if (boardRef.current) {
+          boardRef.current.measureInWindow((x, y, width, height) => {
+            const layout = {
+              x: x,
+              y: y,
+              width,
+              height,
+              cellSize: Math.floor((width - 16) / GAME_CONFIG.gridSize), // Account for padding
+            };
 
-    // Notify parent component about board layout
-    if (onLayout) {
-      onLayout(layout);
-    }
-  };
+            setBoardLayout(layout);
 
-  const isCellHighlighted = (row, col) => {
-    return highlightedCells.some(
-      (cell) => cell.row === row && cell.col === col
+            if (onLayout) {
+              onLayout(layout);
+            }
+
+            if (__DEV__) {
+              console.log("GameBoard layout measured:", layout);
+            }
+          });
+        }
+      },
+      [onLayout]
     );
-  };
 
-  const isCellPreview = (row, col) => {
-    return previewCells.some((cell) => cell.row === row && cell.col === col);
-  };
+    // Optimized cell checking with Set for O(1) lookup
+    const previewCellsSet = React.useMemo(() => {
+      const set = new Set();
+      previewCells.forEach((cell) => {
+        set.add(`${cell.row}-${cell.col}`);
+      });
+      return set;
+    }, [previewCells]);
 
-  const getCellStyle = (row, col) => {
-    const isPreview = isCellPreview(row, col);
-    const isHighlighted = isCellHighlighted(row, col);
+    const highlightedCellsSet = React.useMemo(() => {
+      const set = new Set();
+      highlightedCells.forEach((cell) => {
+        set.add(`${cell.row}-${cell.col}`);
+      });
+      return set;
+    }, [highlightedCells]);
 
-    if (isPreview) {
-      return {
-        backgroundColor: theme.accent + "40", // Semi-transparent preview
-        borderColor: theme.accent,
-        borderWidth: 2,
-      };
-    }
+    const isCellHighlighted = useCallback(
+      (row, col) => {
+        return highlightedCellsSet.has(`${row}-${col}`);
+      },
+      [highlightedCellsSet]
+    );
 
-    if (isHighlighted) {
-      return {
-        backgroundColor: theme.primary + "30",
-        borderColor: theme.primary,
-      };
-    }
+    const isCellPreview = useCallback(
+      (row, col) => {
+        return previewCellsSet.has(`${row}-${col}`);
+      },
+      [previewCellsSet]
+    );
 
-    return {};
-  };
+    const getCellStyle = useCallback(
+      (row, col) => {
+        const isPreview = isCellPreview(row, col);
+        const isHighlighted = isCellHighlighted(row, col);
 
-  const renderGrid = () => {
-    return grid.map((row, rowIndex) => (
-      <View key={rowIndex} style={styles.row}>
-        {row.map((cell, colIndex) => {
-          const isPreview = isCellPreview(rowIndex, colIndex);
-          const isHighlighted = isCellHighlighted(rowIndex, colIndex);
+        if (isPreview) {
+          return {
+            backgroundColor: theme.accent + "40",
+            borderColor: theme.accent,
+            borderWidth: 2,
+          };
+        }
 
-          return (
-            <View
-              key={`${rowIndex}-${colIndex}`}
-              style={[styles.cellWrapper, getCellStyle(rowIndex, colIndex)]}
-            >
-              <GridCell
-                filled={cell !== null || isPreview}
-                color={isPreview ? 7 : cell} // Use special preview color
-                size={cellSize}
-                isHighlighted={isHighlighted}
-                isPreview={isPreview}
-              />
-            </View>
-          );
-        })}
+        if (isHighlighted) {
+          return {
+            backgroundColor: theme.primary + "30",
+            borderColor: theme.primary,
+          };
+        }
+
+        return {};
+      },
+      [theme, isCellPreview, isCellHighlighted]
+    );
+
+    // Memoized grid rendering for better performance
+    const memoizedGrid = React.useMemo(() => {
+      return grid.map((row, rowIndex) => (
+        <View key={rowIndex} style={styles.row}>
+          {row.map((cell, colIndex) => {
+            const isPreview = isCellPreview(rowIndex, colIndex);
+            const isHighlighted = isCellHighlighted(rowIndex, colIndex);
+
+            return (
+              <View
+                key={`${rowIndex}-${colIndex}`}
+                style={[styles.cellWrapper, getCellStyle(rowIndex, colIndex)]}
+              >
+                <GridCell
+                  filled={cell !== null || isPreview}
+                  color={isPreview ? 7 : cell}
+                  size={cellSize}
+                  isHighlighted={isHighlighted}
+                  isPreview={isPreview}
+                />
+              </View>
+            );
+          })}
+        </View>
+      ));
+    }, [grid, cellSize, isCellPreview, isCellHighlighted, getCellStyle]);
+
+    return (
+      <View style={[styles.container, { backgroundColor: theme.surface }]}>
+        <View ref={boardRef} style={styles.grid} onLayout={handleLayout}>
+          {memoizedGrid}
+        </View>
       </View>
-    ));
-  };
-
-  return (
-    <View style={[styles.container, { backgroundColor: theme.surface }]}>
-      <View ref={boardRef} style={styles.grid} onLayout={handleLayout}>
-        {renderGrid()}
-      </View>
-    </View>
-  );
-};
+    );
+  }
+);
 
 const styles = StyleSheet.create({
   container: {
@@ -190,5 +228,7 @@ const styles = StyleSheet.create({
     margin: 1,
   },
 });
+
+GameBoard.displayName = "GameBoard";
 
 export default GameBoard;
